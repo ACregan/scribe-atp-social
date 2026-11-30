@@ -26,7 +26,7 @@ export async function handleCallback(c: Context) {
   setCookie(c, SESSION_COOKIE, signSessionId(sessionId), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'None',
+    sameSite: 'Lax',
     path: '/',
     maxAge: SESSION_MAX_AGE,
   });
@@ -48,8 +48,7 @@ export async function handleCallback(c: Context) {
   } else {
     const canonicalParam = pending.canonicalUrl ? `&canonicalUrl=${encodeURIComponent(pending.canonicalUrl)}` : '';
     const pubParam = pending.publication ? `&publication=${encodeURIComponent(pending.publication)}` : '';
-    const quickParam = pending.quick ? '&quick=1' : '';
-    redirectPath = `/share?document=${encodeURIComponent(pending.uri)}&origin=${encodeURIComponent(pending.origin)}&title=${encodeURIComponent(pending.title)}${canonicalParam}${pubParam}${tokenParam}${quickParam}`;
+    redirectPath = `/share?document=${encodeURIComponent(pending.uri)}&origin=${encodeURIComponent(pending.origin)}&title=${encodeURIComponent(pending.title)}${canonicalParam}${pubParam}${tokenParam}`;
   }
 
   return c.redirect(redirectPath);

@@ -11,8 +11,40 @@ import { handleStatus } from './routes/status.js';
 import { handleEvents } from './routes/events.js';
 import { handleCounts } from './routes/counts.js';
 import { handleFollowers } from './routes/followers.js';
+import { getSessionId } from './auth.js';
+import { verifyFormToken } from './session.js';
+import { errorPage } from './views.js';
 
 export const app = new Hono();
+
+// Routes that write to the reader's repo.
+const WRITE_PATHS = new Set(['/recommend', '/follow', '/unfollow', '/subscribe', '/unsubscribe', '/share']);
+
+// Cross-site request forgery: a write must come from a confirm page this
+// service served. Every form here posts to its own origin, so a cross-site
+// POST is refused outright, and a write POST from a signed-in reader must
+// carry the page's form token. Without a session the route answers "Session
+// not found" and writes nothing.
+app.use('*', async (c, next) => {
+  if (c.req.method === 'POST') {
+    if (c.req.header('sec-fetch-site') === 'cross-site') {
+      return c.text('Forbidden', 403);
+    }
+    if (WRITE_PATHS.has(c.req.path)) {
+      const sessionId = getSessionId(c);
+      if (sessionId) {
+        const body = await c.req.parseBody();
+        if (!verifyFormToken(typeof body.csrf === 'string' ? body.csrf : '', sessionId)) {
+          return c.html(errorPage('This page has expired. Please close this window and try again.'), 403);
+        }
+      }
+    }
+  }
+  await next();
+  // No page here may be framed by another site (clickjacking).
+  c.header('Content-Security-Policy', "frame-ancestors 'none'");
+  c.header('X-Frame-Options', 'DENY');
+});
 
 app.get('/client-metadata.json', handleClientMetadata);
 app.get('/recommend', handleRecommend);

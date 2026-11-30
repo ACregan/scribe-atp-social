@@ -17,7 +17,6 @@ export interface PendingData {
   token?: string;
   canonicalUrl?: string;
   publication?: string;
-  quick?: boolean;
 }
 
 function hmac(value: string): string {
@@ -52,6 +51,19 @@ export function verifySessionId(signed: string): string | null {
   const id = signed.slice(0, dot);
   if (!safeEqual(signed.slice(dot + 1), hmac(id))) return null;
   return id;
+}
+
+// The form token every confirm page carries and every write POST must send
+// back. It is the HMAC of the reader's session id, which lives only in an
+// HttpOnly cookie, so another website can neither read nor forge it. This,
+// not the cookie alone, is what ties a write to a confirm page this service
+// served.
+export function formToken(sessionId: string): string {
+  return hmac(`form:${sessionId}`);
+}
+
+export function verifyFormToken(token: string, sessionId: string): boolean {
+  return token.length > 0 && safeEqual(token, formToken(sessionId));
 }
 
 export function encodePending(data: PendingData): string {

@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { Agent } from '@atproto/api';
-import { getSessionDid } from '../auth.js';
+import { getSessionDid, formTokenFor } from '../auth.js';
 import { followedPublication } from '../utils/graphRecords.js';
 import { websiteMatches } from '../websiteCheck.js';
 import { oauthClient } from '../oauth.js';
@@ -70,7 +70,7 @@ export async function handleSubscribe(c: Context) {
 
   const result = await getAgentAndHandle(did);
   if (!result) {
-    c.header('Set-Cookie', `scribe_session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=None`);
+    c.header('Set-Cookie', `scribe_session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`);
     return c.html(
       handleForm({
         heading: title ? `Follow ${title}` : 'Follow',
@@ -92,7 +92,7 @@ export async function handleSubscribe(c: Context) {
     return c.html(alreadyActioned({ action: 'subscribe', title, origin }));
   }
 
-  return c.html(confirmPage({ action: 'subscribe', handle, uri: publicationUri, origin, title, token }));
+  return c.html(confirmPage({ action: 'subscribe', handle, uri: publicationUri, origin, title, token, csrf: formTokenFor(c) }));
 }
 
 export async function handleSubscribePost(c: Context) {

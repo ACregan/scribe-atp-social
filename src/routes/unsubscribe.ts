@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { Agent } from '@atproto/api';
-import { getSessionDid } from '../auth.js';
+import { getSessionDid, formTokenFor } from '../auth.js';
 import { followedPublication } from '../utils/graphRecords.js';
 import { websiteMatches } from '../websiteCheck.js';
 import { oauthClient } from '../oauth.js';
@@ -76,7 +76,7 @@ export async function handleUnsubscribe(c: Context) {
 
   const result = await getAgentAndHandle(did);
   if (!result) {
-    c.header('Set-Cookie', `scribe_session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=None`);
+    c.header('Set-Cookie', `scribe_session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`);
     return c.html(
       handleForm({
         heading: title ? `Unfollow ${title}` : 'Unfollow',
@@ -92,7 +92,7 @@ export async function handleUnsubscribe(c: Context) {
   }
 
   const { handle } = result;
-  return c.html(unsubscribeConfirmPage({ handle, publicationUri, origin, title, token }));
+  return c.html(unsubscribeConfirmPage({ handle, publicationUri, origin, title, token, csrf: formTokenFor(c) }));
 }
 
 export async function handleUnsubscribePost(c: Context) {
