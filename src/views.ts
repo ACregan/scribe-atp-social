@@ -11,9 +11,6 @@ export function handleForm(opts: {
   error?: string;
   canonicalUrl?: string;
   publication?: string;
-  // Share without the compose step (the site turned off "Ask before
-  // sharing", ADR 0097).
-  quick?: boolean;
 }) {
   return html`<!DOCTYPE html>
 <html lang="en">
@@ -57,7 +54,6 @@ export function handleForm(opts: {
       ${opts.token ? html`<input type="hidden" name="token" value="${opts.token}">` : ''}
       ${opts.canonicalUrl ? html`<input type="hidden" name="canonicalUrl" value="${opts.canonicalUrl}">` : ''}
       ${opts.publication ? html`<input type="hidden" name="publication" value="${opts.publication}">` : ''}
-      ${opts.quick ? html`<input type="hidden" name="quick" value="1">` : ''}
       <label for="handle">Your Bluesky handle</label>
       <input type="text" id="handle" name="handle" placeholder="you.bsky.social"
              autocomplete="username" required autofocus>
@@ -76,6 +72,7 @@ export function confirmPage(opts: {
   origin: string;
   title: string;
   token?: string;
+  csrf: string;
   publication?: string;
 }) {
   const heading = opts.action === 'recommend'
@@ -121,6 +118,7 @@ export function confirmPage(opts: {
       <input type="hidden" name="${hiddenName}" value="${opts.uri}">
       <input type="hidden" name="origin" value="${opts.origin}">
       ${opts.token ? html`<input type="hidden" name="token" value="${opts.token}">` : ''}
+      <input type="hidden" name="csrf" value="${opts.csrf}">
       ${opts.publication && opts.action === 'recommend' ? html`<input type="hidden" name="publication" value="${opts.publication}">` : ''}
       <div class="actions">
         <button type="button" onclick="window.close()">Cancel</button>
@@ -185,10 +183,7 @@ export function shareConfirmPage(opts: {
   defaultText: string;
   origin: string;
   token?: string;
-  // Submit straight away with the default text (ADR 0097: the site turned
-  // off "Ask before sharing"). The form stays, for a browser without
-  // scripts.
-  quick?: boolean;
+  csrf: string;
 }) {
   return html`<!DOCTYPE html>
 <html lang="en">
@@ -223,7 +218,7 @@ export function shareConfirmPage(opts: {
 </head>
 <body>
   <div class="card">
-    <h1>${opts.quick ? 'Sharing to Bluesky…' : 'Share to Bluesky'}</h1>
+    <h1>Share to Bluesky</h1>
     <p class="handle">Posting as @${opts.handle}</p>
     <form method="POST" action="/share">
       <input type="hidden" name="document" value="${opts.documentUri}">
@@ -231,6 +226,7 @@ export function shareConfirmPage(opts: {
       <input type="hidden" name="canonicalUrl" value="${opts.canonicalUrl}">
       <input type="hidden" name="origin" value="${opts.origin}">
       ${opts.token ? html`<input type="hidden" name="token" value="${opts.token}">` : ''}
+      <input type="hidden" name="csrf" value="${opts.csrf}">
       <label for="share-text">Your post</label>
       <textarea id="share-text" name="text" rows="4" autofocus>${opts.defaultText}</textarea>
       <div class="actions">
@@ -240,7 +236,6 @@ export function shareConfirmPage(opts: {
     </form>
     <p class="privacy"><a href="https://skyscribe.app/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a></p>
   </div>
-  ${opts.quick ? html`<script>document.forms[0].submit();</script>` : ''}
 </body>
 </html>`;
 }
@@ -298,6 +293,7 @@ export function unsubscribeConfirmPage(opts: {
   origin: string;
   title: string;
   token?: string;
+  csrf: string;
 }) {
   const heading = opts.title ? `Unfollow ${opts.title}?` : 'Unfollow?';
 
@@ -335,6 +331,7 @@ export function unsubscribeConfirmPage(opts: {
       <input type="hidden" name="publication" value="${opts.publicationUri}">
       <input type="hidden" name="origin" value="${opts.origin}">
       ${opts.token ? html`<input type="hidden" name="token" value="${opts.token}">` : ''}
+      <input type="hidden" name="csrf" value="${opts.csrf}">
       <div class="actions">
         <button type="button" onclick="window.close()">Cancel</button>
         <button type="submit">Unfollow</button>

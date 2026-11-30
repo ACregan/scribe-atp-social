@@ -25,44 +25,35 @@ afterEach(() => {
   clearWebsiteCheckCache();
 });
 
-describe('GET /share (ADR 0097 quick share)', () => {
+describe('GET /share', () => {
   const url = (extra = '') =>
     `/share?document=${encodeURIComponent(DOC)}&publication=${encodeURIComponent(PUB)}&origin=${encodeURIComponent('https://example.com')}&title=Hi${extra}`;
 
-  it('carries quick through the sign-in form', async () => {
+  it('ignores quick=1: the sign-in form carries no quick field', async () => {
     stubPublication();
     const html = await (await app.request(url('&quick=1'))).text();
-    expect(html).toContain('name="quick" value="1"');
-  });
-
-  it("doesn't add it to an ordinary share", async () => {
-    stubPublication();
-    const html = await (await app.request(url())).text();
+    expect(html).toContain('action="/initiate"');
     expect(html).not.toContain('name="quick"');
   });
 });
 
 describe('shareConfirmPage', async () => {
   const { shareConfirmPage } = await import('../views.js');
-  const page = (quick: boolean) =>
-    String(
-      shareConfirmPage({
-        handle: 'reader.bsky.social',
-        documentUri: DOC,
-        publicationUri: PUB,
-        canonicalUrl: 'https://example.com/a',
-        defaultText: 'Hi https://example.com/a',
-        origin: 'https://example.com',
-        quick,
-      }),
-    );
+  const page = String(
+    shareConfirmPage({
+      handle: 'reader.bsky.social',
+      documentUri: DOC,
+      publicationUri: PUB,
+      canonicalUrl: 'https://example.com/a',
+      defaultText: 'Hi https://example.com/a',
+      origin: 'https://example.com',
+      csrf: 'form-token',
+    }),
+  );
 
-  it('submits itself in quick mode, with the default text', () => {
-    expect(page(true)).toContain('document.forms[0].submit()');
-    expect(page(true)).toContain('Hi https://example.com/a');
-  });
-
-  it('waits for the reader otherwise', () => {
-    expect(page(false)).not.toContain('document.forms[0].submit()');
+  it('waits for the reader, with the default text and the form token', () => {
+    expect(page).not.toContain('submit()');
+    expect(page).toContain('Hi https://example.com/a');
+    expect(page).toContain('name="csrf" value="form-token"');
   });
 });

@@ -123,7 +123,26 @@ describe('GET /callback', () => {
     expect(location).toContain(`publication=${encodeURIComponent(pending.publication!)}`);
   });
 
-  it('keeps a quick share quick across sign-in (ADR 0097)', async () => {
+  it('sets the session cookie SameSite=Lax, so other websites cannot send it', async () => {
+    vi.mocked(oauthClient.callback).mockResolvedValue({
+      session: { sub: 'did:plc:testuser' },
+    } as never);
+    const res = await app.request('/callback?code=abc&state=xyz', {
+      headers: {
+        Cookie: pendingCookie({
+          action: 'recommend',
+          uri: 'at://did:plc:author/site.standard.document/doc1',
+          origin: 'https://norobots.blog',
+          title: 'An Article',
+        }),
+      },
+      redirect: 'manual',
+    });
+    const session = res.headers.getSetCookie().find((c) => c.startsWith('scribe_session='))!;
+    expect(session).toMatch(/SameSite=Lax/i);
+  });
+
+  it('drops quick from a pending sign-in started before quick share was removed', async () => {
     vi.mocked(oauthClient.callback).mockResolvedValue({
       session: { sub: 'did:plc:testuser' },
     } as never);
@@ -135,11 +154,12 @@ describe('GET /callback', () => {
           origin: 'https://norobots.blog',
           title: 'An Article',
           quick: true,
-        }),
+        } as PendingData),
       },
       redirect: 'manual',
     });
-    expect(res.headers.get('location')).toMatch(/^\/share\?.*&quick=1$/);
+    expect(res.headers.get('location')).toMatch(/^\/share\?/);
+    expect(res.headers.get('location')).not.toContain('quick');
   });
 
   it('returns a 400 "session expired" page when there is no pending cookie, but still sets a session cookie', async () => {

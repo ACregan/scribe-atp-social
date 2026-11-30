@@ -2,7 +2,19 @@ import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { SESSION_COOKIE } from './config.js';
 import { sessionStore } from './db.js';
-import { verifySessionId } from './session.js';
+import { verifySessionId, formToken } from './session.js';
+
+// The session id from a correctly signed cookie, without touching the store.
+export function getSessionId(c: Context): string | null {
+  const cookieValue = getCookie(c, SESSION_COOKIE);
+  return cookieValue ? verifySessionId(cookieValue) : null;
+}
+
+// The form token for the confirm page rendered in this request.
+export function formTokenFor(c: Context): string {
+  const sessionId = getSessionId(c);
+  return sessionId ? formToken(sessionId) : '';
+}
 
 export async function getSessionDid(c: Context): Promise<string | null> {
   const cookieValue = getCookie(c, SESSION_COOKIE);

@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { Agent } from '@atproto/api';
-import { getSessionDid } from '../auth.js';
+import { getSessionDid, formTokenFor } from '../auth.js';
 import { likedDocument } from '../utils/graphRecords.js';
 import { websiteMatches } from '../websiteCheck.js';
 import { oauthClient } from '../oauth.js';
@@ -72,7 +72,7 @@ export async function handleRecommend(c: Context) {
 
   const result = await getAgentAndHandle(did);
   if (!result) {
-    c.header('Set-Cookie', `scribe_session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=None`);
+    c.header('Set-Cookie', `scribe_session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`);
     return c.html(
       handleForm({
         heading: title ? `Like "${title}"` : 'Like this article',
@@ -95,7 +95,7 @@ export async function handleRecommend(c: Context) {
     return c.html(alreadyActioned({ action: 'recommend', title, origin }));
   }
 
-  return c.html(confirmPage({ action: 'recommend', handle, uri: documentUri, origin, title, token, publication }));
+  return c.html(confirmPage({ action: 'recommend', handle, uri: documentUri, origin, title, token, publication, csrf: formTokenFor(c) }));
 }
 
 export async function handleRecommendPost(c: Context) {
