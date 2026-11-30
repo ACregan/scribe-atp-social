@@ -1,5 +1,5 @@
 import { follows, query } from './db.js';
-import { resolvePds } from './utils/atRecord.js';
+import { fetchJson, resolvePds } from './utils/atRecord.js';
 import { followedPublication } from './utils/graphRecords.js';
 
 // A Publication's Followers (ADR 0097 decision 6 in skyscribe-app): readers
@@ -24,12 +24,11 @@ export async function checkFollow(did: string, publicationUri: string): Promise<
       url.searchParams.set('collection', 'site.standard.graph.subscription');
       url.searchParams.set('limit', '100');
       if (cursor) url.searchParams.set('cursor', cursor);
-      const res = await fetch(url);
-      if (!res.ok) return 'unknown';
-      const data = (await res.json()) as {
+      const data = await fetchJson<{
         records?: Array<{ value: unknown }>;
         cursor?: string;
-      };
+      }>(url);
+      if (!data) return 'unknown';
       if (data.records?.some((r) => followedPublication(r.value) === publicationUri)) {
         return 'following';
       }

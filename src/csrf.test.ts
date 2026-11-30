@@ -151,3 +151,27 @@ describe('POST /initiate', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('share thumbnail (SDK audit, deferred unit)', () => {
+  it("never fetches a Document's splash image from an internal address, and still posts", async () => {
+    const fetch = vi.fn(async (input: string | URL) => {
+      const url = new URL(String(input));
+      if (url.host === 'plc.directory') {
+        return Response.json({ id: decodeURIComponent(url.pathname.slice(1)), service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example' }] });
+      }
+      if (url.pathname.endsWith('/com.atproto.repo.getRecord')) {
+        return Response.json({ cid: 'c', value: { title: 'T', splashImageUrl: 'http://169.254.169.254/latest/meta-data/' } });
+      }
+      return new Response('secret', { headers: { 'content-type': 'image/png' } });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const page = await (await app.request(CASES[0].get, { headers: { Cookie: cookie } })).text();
+    const csrf = page.match(/name="csrf" value="([^"]+)"/)![1];
+
+    const res = await post('/share', { ...CASES[0].body, csrf }, { 'Sec-Fetch-Site': 'same-origin' });
+
+    expect(res.status).toBe(200);
+    expect(createRecord).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls.map(([u]) => String(u))).not.toContainEqual(expect.stringContaining('169.254'));
+  });
+});

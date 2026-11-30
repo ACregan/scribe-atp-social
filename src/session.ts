@@ -17,6 +17,10 @@ export interface PendingData {
   token?: string;
   canonicalUrl?: string;
   publication?: string;
+  /** The OAuth state this sign-in was started with: the callback must
+   * come back with it, so a sign-in finishes only in the browser that
+   * started it. */
+  state?: string;
 }
 
 function hmac(value: string): string {

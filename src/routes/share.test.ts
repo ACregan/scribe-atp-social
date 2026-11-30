@@ -13,7 +13,7 @@ function stubPublication() {
     vi.fn(async (input: string | URL) => {
       const url = new URL(String(input));
       if (url.host === 'plc.directory') {
-        return Response.json({ service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example' }] });
+        return Response.json({ id: decodeURIComponent(url.pathname.slice(1)), service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example' }] });
       }
       return Response.json({ cid: 'cid', value: { url: 'https://example.com' } });
     }),

@@ -15,7 +15,7 @@ function stubPds(recordsByDid: Record<string, Array<Record<string, unknown>> | '
     vi.fn(async (input: string | URL) => {
       const url = new URL(String(input));
       if (url.host === 'plc.directory') {
-        return Response.json({ service: [{ id: '#atproto_pds', serviceEndpoint: PDS }] });
+        return Response.json({ id: decodeURIComponent(url.pathname.slice(1)), service: [{ id: '#atproto_pds', serviceEndpoint: PDS }] });
       }
       const did = url.searchParams.get('repo')!;
       listed.push(did);

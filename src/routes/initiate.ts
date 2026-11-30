@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import { PENDING_COOKIE, PENDING_MAX_AGE } from '../config.js';
@@ -84,9 +85,11 @@ export async function handleInitiate(c: Context) {
 
   await initiateAttempts.record(ip);
 
+  // Ties the callback to this browser's pending cookie (login CSRF).
+  const state = randomUUID();
   let authUrl: URL;
   try {
-    authUrl = await oauthClient.authorize(handle, { scope: OAUTH_SCOPE });
+    authUrl = await oauthClient.authorize(handle, { scope: OAUTH_SCOPE, state });
   } catch (err) {
     console.error('OAuth authorize error:', err);
     return c.html(
@@ -105,6 +108,7 @@ export async function handleInitiate(c: Context) {
     token,
     canonicalUrl,
     publication,
+    state,
   };
   setCookie(c, PENDING_COOKIE, encodePending(pending), {
     httpOnly: true,
