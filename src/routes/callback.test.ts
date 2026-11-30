@@ -8,8 +8,11 @@ vi.mock('../oauth.js', () => ({
 const { oauthClient } = await import('../oauth.js');
 const { app } = await import('../app.js');
 
+// The state /initiate stored, which the OAuth server hands back.
+const STATE = 'state-from-initiate';
+
 function pendingCookie(data: PendingData): string {
-  return `scribe_pending=${encodePending(data)}`;
+  return `scribe_pending=${encodePending({ state: STATE, ...data })}`;
 }
 
 beforeEach(async () => {
@@ -20,7 +23,9 @@ describe('GET /callback', () => {
   it('rejects with a 400 error page when the OAuth exchange fails', async () => {
     vi.mocked(oauthClient.callback).mockRejectedValue(new Error('provider rejected'));
 
-    const res = await app.request('/callback?code=abc&state=xyz');
+    const res = await app.request('/callback?code=abc&state=xyz', {
+      headers: { Cookie: pendingCookie({ action: 'recommend', uri: 'at://x/y/z', origin: 'https://a.example', title: '' }) },
+    });
 
     expect(res.status).toBe(400);
     expect(await res.text()).toMatch(/Authentication failed/);
@@ -29,6 +34,7 @@ describe('GET /callback', () => {
   it('sets a signed session cookie and redirects to /follow for a subscribe action', async () => {
     vi.mocked(oauthClient.callback).mockResolvedValue({
       session: { sub: 'did:plc:testuser' },
+      state: STATE,
     } as never);
 
     const pending: PendingData = {
@@ -58,6 +64,7 @@ describe('GET /callback', () => {
   it('redirects to /recommend for a recommend action, carrying the token through', async () => {
     vi.mocked(oauthClient.callback).mockResolvedValue({
       session: { sub: 'did:plc:testuser' },
+      state: STATE,
     } as never);
 
     const pending: PendingData = {
@@ -81,6 +88,7 @@ describe('GET /callback', () => {
   it('redirects to /unfollow for an unsubscribe action', async () => {
     vi.mocked(oauthClient.callback).mockResolvedValue({
       session: { sub: 'did:plc:testuser' },
+      state: STATE,
     } as never);
 
     const pending: PendingData = {
@@ -101,6 +109,7 @@ describe('GET /callback', () => {
   it('redirects to /share for a share action, including canonicalUrl and publication', async () => {
     vi.mocked(oauthClient.callback).mockResolvedValue({
       session: { sub: 'did:plc:testuser' },
+      state: STATE,
     } as never);
 
     const pending: PendingData = {
@@ -126,6 +135,7 @@ describe('GET /callback', () => {
   it('sets the session cookie SameSite=Lax, so other websites cannot send it', async () => {
     vi.mocked(oauthClient.callback).mockResolvedValue({
       session: { sub: 'did:plc:testuser' },
+      state: STATE,
     } as never);
     const res = await app.request('/callback?code=abc&state=xyz', {
       headers: {
@@ -145,6 +155,7 @@ describe('GET /callback', () => {
   it('drops quick from a pending sign-in started before quick share was removed', async () => {
     vi.mocked(oauthClient.callback).mockResolvedValue({
       session: { sub: 'did:plc:testuser' },
+      state: STATE,
     } as never);
     const res = await app.request('/callback?code=abc&state=xyz', {
       headers: {
@@ -162,21 +173,40 @@ describe('GET /callback', () => {
     expect(res.headers.get('location')).not.toContain('quick');
   });
 
-  it('returns a 400 "session expired" page when there is no pending cookie, but still sets a session cookie', async () => {
+  // Login CSRF: a link to someone else's callback must not sign this
+  // browser in as them.
+  it('sets no session, and exchanges nothing, without this browser\'s pending cookie', async () => {
     vi.mocked(oauthClient.callback).mockResolvedValue({
-      session: { sub: 'did:plc:testuser' },
+      session: { sub: 'did:plc:attacker' },
+      state: STATE,
     } as never);
 
     const res = await app.request('/callback?code=abc&state=xyz');
 
     expect(res.status).toBe(400);
     expect(await res.text()).toMatch(/Session expired/);
-    expect(res.headers.getSetCookie().some((c) => c.startsWith('scribe_session='))).toBe(true);
+    expect(res.headers.getSetCookie().some((c) => c.startsWith('scribe_session='))).toBe(false);
+    expect(oauthClient.callback).not.toHaveBeenCalled();
+  });
+
+  it('sets no session when the callback comes back with another sign-in\'s state', async () => {
+    vi.mocked(oauthClient.callback).mockResolvedValue({
+      session: { sub: 'did:plc:attacker' },
+      state: 'someone-elses-state',
+    } as never);
+
+    const res = await app.request('/callback?code=abc&state=xyz', {
+      headers: { Cookie: pendingCookie({ action: 'recommend', uri: 'at://x/y/z', origin: 'https://a.example', title: '' }) },
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.headers.getSetCookie().some((c) => c.startsWith('scribe_session='))).toBe(false);
   });
 
   it('returns a 400 "session expired" page when the pending cookie is tampered', async () => {
     vi.mocked(oauthClient.callback).mockResolvedValue({
       session: { sub: 'did:plc:testuser' },
+      state: STATE,
     } as never);
 
     const res = await app.request('/callback?code=abc&state=xyz', {

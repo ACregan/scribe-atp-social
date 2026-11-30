@@ -12,9 +12,20 @@ export async function handleCallback(c: Context) {
 
   const params = new URL(c.req.url).searchParams;
 
+  // A sign-in finishes only in the browser that started it: without this
+  // browser's pending cookie, or with another sign-in's state, no session
+  // is set (otherwise a link to someone else's callback would sign the
+  // reader in as them).
+  if (!pending?.state) {
+    return c.html(errorPage('Session expired. Please close this window and try again.'), 400);
+  }
+
   let did: string;
   try {
-    const { session } = await oauthClient.callback(params);
+    const { session, state } = await oauthClient.callback(params);
+    if (state !== pending.state) {
+      return c.html(errorPage('Session expired. Please close this window and try again.'), 400);
+    }
     did = session.sub;
   } catch (err) {
     console.error('OAuth callback error:', err);
@@ -32,10 +43,6 @@ export async function handleCallback(c: Context) {
   });
 
   deleteCookie(c, PENDING_COOKIE, { path: '/' });
-
-  if (!pending) {
-    return c.html(errorPage('Session expired. Please close this window and try again.'), 400);
-  }
 
   const tokenParam = pending.token ? `&token=${encodeURIComponent(pending.token)}` : '';
   let redirectPath: string;

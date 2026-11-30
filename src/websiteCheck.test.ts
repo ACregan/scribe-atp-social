@@ -18,7 +18,7 @@ function stubNetwork(records: Records, resolve: Record<string, unknown> = {}) {
       const url = new URL(String(input));
       calls.push(url.toString());
       if (url.host === 'plc.directory') {
-        return Response.json({ service: [{ id: '#atproto_pds', serviceEndpoint: PDS }] });
+        return Response.json({ id: decodeURIComponent(url.pathname.slice(1)), service: [{ id: '#atproto_pds', serviceEndpoint: PDS }] });
       }
       if (url.origin === PDS && url.pathname === '/xrpc/com.atproto.repo.getRecord') {
         const uri = `at://${url.searchParams.get('repo')}/${url.searchParams.get('collection')}/${url.searchParams.get('rkey')}`;

@@ -5,7 +5,11 @@ import { websiteMatches } from '../websiteCheck.js';
 import { oauthClient } from '../oauth.js';
 import { completionTokens, actionEvents } from '../db.js';
 import { fetchAtRecord } from '../utils/atRecord.js';
+import { safeFetch } from '../utils/safeFetch.js';
 import { handleForm, shareConfirmPage, successPage, errorPage } from '../views.js';
+
+/** Bluesky's limit for a link card's thumbnail. */
+const THUMB_MAX_BYTES = 1_000_000;
 
 async function getAgentAndHandle(did: string): Promise<{ agent: Agent; handle: string } | null> {
   try {
@@ -132,9 +136,11 @@ export async function handleSharePost(c: Context) {
   if (splashImageUrl) {
     try {
       const thumbUrl = splashImageUrl.replace(/\/(600|1200|1800|max)\.webp$/, '/thumb.webp');
-      const imageRes = await fetch(thumbUrl);
-      if (imageRes.ok) {
-        const contentType = imageRes.headers.get('content-type') ?? 'image/jpeg';
+      // The URL is the Document record's, so any account's: public hosts
+      // only, and only a small image is read and uploaded.
+      const { response: imageRes } = await safeFetch(thumbUrl, { timeoutMs: 5_000, maxBytes: THUMB_MAX_BYTES });
+      const contentType = imageRes.headers.get('content-type') ?? '';
+      if (imageRes.ok && /^image\/(png|jpeg|webp|gif)\b/i.test(contentType)) {
         const imageBuffer = await imageRes.arrayBuffer();
         const uploadRes = await agent.uploadBlob(new Uint8Array(imageBuffer), { encoding: contentType });
         thumb = uploadRes.data.blob;
